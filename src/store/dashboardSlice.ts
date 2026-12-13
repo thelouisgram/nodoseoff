@@ -5,7 +5,7 @@ import {
   HealthJournalEntry,
   ScheduleItem,
 } from "../types/dashboard";
-import { Info } from "../utils/store";
+import { Info } from "../types/user";
 import { fetchData } from "../utils/fetchData";
 
 export interface DashboardData {

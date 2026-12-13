@@ -1,4 +1,7 @@
 import { DrugProps, ScheduleItem } from "../types/dashboard";
+import type { Info } from "../types/user";
+
+export type { Info };
 
 export interface AppType {
   info: Info[];
@@ -11,11 +14,4 @@ export interface AppType {
   profilePicture: string;
   otcDrugs: string;
   herbs: string
-}
-
-export interface Info{
-  name: string ;
-  phone: string ;
-  email: string ;
-  theme?: "light" | "dark";
 }

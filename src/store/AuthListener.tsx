@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import {
   authClient,
+  clearAccessTokenCache,
   fetchLiveSession,
   getAccessToken,
   invalidateClientSessionCache,
@@ -67,15 +68,15 @@ export default function AuthListener() {
         const user = live?.user as SessionUser | null | undefined;
 
         if (!user?.id) {
-          // Drop stale client cache so captcha focus can’t revive a past user.
-          if (isGuestAuthPath(window.location.pathname)) {
-            const cached = await authClient.getSession().catch(() => null);
-            const cachedId = (
-              cached?.data as { user?: { id?: string } } | null | undefined
-            )?.user?.id;
-            if (cachedId) {
-              void invalidateClientSessionCache();
-            }
+          clearAccessTokenCache();
+          // Drop stale client cache/cookies so an old auth session can’t linger
+          // on either guest auth pages or protected routes.
+          const cached = await authClient.getSession().catch(() => null);
+          const cachedId = (
+            cached?.data as { user?: { id?: string } } | null | undefined
+          )?.user?.id;
+          if (cachedId) {
+            void invalidateClientSessionCache();
           }
           clearAuth();
           if (!cancelled) dispatch(setAuthLoading(false));
@@ -104,15 +105,11 @@ export default function AuthListener() {
             return;
           }
 
-          // Cookies claimed a user but JWT never arrived — treat as signed out
-          // on guest pages so signup/login stay usable.
-          if (isGuestAuthPath(window.location.pathname)) {
-            await invalidateClientSessionCache();
-            if (!cancelled) clearAuth();
-            return;
-          }
-
-          console.warn("Session present but JWT unavailable after retries");
+          // Cookies claimed a user but JWT never arrived after retries — clear
+          // the stale session so users are cleanly prompted to sign in again.
+          console.warn("Session present but JWT unavailable after retries; clearing stale session");
+          await invalidateClientSessionCache();
+          if (!cancelled) clearAuth();
           return;
         }
 

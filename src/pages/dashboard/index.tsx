@@ -3,9 +3,10 @@
 import Loader from "@/components/dashboard/Loader";
 import SeoHead from "@/components/seo/SeoHead";
 import { useRouter } from "next/router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "@/lib/notify";
 import { useAuth } from "@/contexts/AuthContext";
+import { isUnauthorizedErrorMessage } from "@/lib/api-client";
 import SideBar from "@/components/dashboard/SideBar";
 import MobileSidebar from "@/components/dashboard/MobileSideBar";
 import MainDashboard from "@/components/dashboard/MainDashboard";
@@ -30,6 +31,7 @@ const Page = () => {
   const [activeAction, setActiveAction] = useState("");
   const [nav, setNav] = useState(true);
   const [activeModal, setActiveModal] = useState("");
+  const authRecoveryRef = useRef(false);
 
   const {
     isLoading: dashboardLoading,
@@ -38,11 +40,25 @@ const Page = () => {
     refetch,
   } = useDashboardBootstrap(user?.id);
 
+  const authExpired = isError && isUnauthorizedErrorMessage(error);
+
   useEffect(() => {
     if (!authLoading && !user) {
       router.push("/login");
     }
   }, [user, authLoading, router]);
+
+  useEffect(() => {
+    if (!authExpired) {
+      authRecoveryRef.current = false;
+      return;
+    }
+    if (authRecoveryRef.current) return;
+    authRecoveryRef.current = true;
+    void signOut().finally(() => {
+      void router.replace("/login");
+    });
+  }, [authExpired, signOut, router]);
 
   useEffect(() => {
     if (user?.id) {
@@ -64,6 +80,10 @@ const Page = () => {
       toast.error("Failed to log out.");
     }
   };
+
+  if (authExpired) {
+    return <Loader label="Refreshing your session…" />;
+  }
 
   if (authLoading || (isLoading && !isError)) {
     return <Loader label="Getting your dashboard ready…" />;

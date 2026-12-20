@@ -11,6 +11,11 @@ export class AuthRequiredError extends Error {
   }
 }
 
+export function isUnauthorizedErrorMessage(message?: string | null): boolean {
+  if (!message) return false;
+  return /unauthorized|not signed in|missing access token/i.test(message);
+}
+
 export async function apiJson<T>(
   path: string,
   options: RequestInit & { json?: unknown } = {},

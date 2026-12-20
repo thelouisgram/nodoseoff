@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useReducedMotion } from "framer-motion";
-import { ArrowRight, Sparkles, Stethoscope } from "lucide-react";
+import { ArrowRight, Stethoscope } from "lucide-react";
+import AmandaMark from "@/Layout/marketing/AmandaMark";
 import MagneticCta from "@/components/landing/MagneticCta";
 import WordRoll from "@/components/landing/WordRoll";
 import { m, useLandingVariants } from "@/components/landing/motion";
@@ -103,7 +104,7 @@ export default function HeroSection() {
               href="/amanda"
               className="ndo-cta ndo-cta-ghost group inline-flex w-full items-center justify-center gap-2 px-7 py-3.5 text-[15px] font-semibold ss:w-auto"
             >
-              <Sparkles className="ndo-spark size-4" />
+              <AmandaMark variant="face" tone="current" className="size-4" />
               Meet AMANDA 6
             </MagneticCta>
           </m.div>

@@ -1,20 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { History, Loader2, Plus, Search, Trash2, X } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Loader2, Plus, Search, Trash2, X } from "lucide-react";
 import type { AiChatSummary } from "@/lib/ai/history";
-import { ndoEase } from "@/components/landing/motion";
+import AmandaMark from "@/Layout/marketing/AmandaMark";
+
+function dayBucket(iso: string): "Today" | "Yesterday" | "Earlier" {
+  try {
+    const d = new Date(iso);
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startMsg = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const diffDays = Math.round((startToday - startMsg) / 86_400_000);
+    if (diffDays <= 0) return "Today";
+    if (diffDays === 1) return "Yesterday";
+  } catch {
+    /* fall through */
+  }
+  return "Earlier";
+}
 
 function formatWhen(iso: string): string {
   try {
     const d = new Date(iso);
-    const now = new Date();
-    const sameDay =
-      d.getFullYear() === now.getFullYear() &&
-      d.getMonth() === now.getMonth() &&
-      d.getDate() === now.getDate();
-    if (sameDay) {
+    const bucket = dayBucket(iso);
+    if (bucket === "Today") {
       return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     }
     return d.toLocaleDateString([], { month: "short", day: "numeric" });
@@ -44,18 +54,81 @@ export default function ChatHistoryPanel({
   onSelect,
   onDelete,
 }: Props) {
-  const reduce = useReducedMotion();
-  const [query, setQuery] = useState("");
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
+  // Sync native <dialog> modal open/close state
   useEffect(() => {
-    if (!open) {
-      setQuery("");
-      return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (open) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+      const t = window.setTimeout(() => searchRef.current?.focus(), 60);
+      return () => window.clearTimeout(t);
     }
-    const t = window.setTimeout(() => searchRef.current?.focus(), 80);
-    return () => window.clearTimeout(t);
+
+    setQuery("");
+    if (dialog.open) {
+      dialog.close();
+    }
   }, [open]);
+
+  // Native close event + Safari light-dismiss fallback when `closedby` is unsupported
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const handleClose = () => {
+      dialog.returnValue = "";
+      onCloseRef.current();
+    };
+    dialog.addEventListener("close", handleClose);
+
+    const needsOutsideFallback =
+      typeof HTMLDialogElement !== "undefined" &&
+      !("closedBy" in HTMLDialogElement.prototype);
+
+    let pressedOutside = false;
+    const isOutside = (e: PointerEvent) => {
+      const r = dialog.getBoundingClientRect();
+      return (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      );
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      pressedOutside = isOutside(e);
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (pressedOutside && isOutside(e)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    };
+
+    if (needsOutsideFallback) {
+      dialog.addEventListener("pointerdown", onPointerDown);
+      dialog.addEventListener("pointerup", onPointerUp);
+    }
+
+    return () => {
+      dialog.removeEventListener("close", handleClose);
+      if (needsOutsideFallback) {
+        dialog.removeEventListener("pointerdown", onPointerDown);
+        dialog.removeEventListener("pointerup", onPointerUp);
+      }
+    };
+  }, []);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -67,156 +140,133 @@ export default function ChatHistoryPanel({
     );
   }, [chats, query]);
 
+  const groups = useMemo(() => {
+    const order: Array<"Today" | "Yesterday" | "Earlier"> = [
+      "Today",
+      "Yesterday",
+      "Earlier",
+    ];
+    const map = new Map<string, AiChatSummary[]>();
+    for (const chat of filtered) {
+      const b = dayBucket(chat.updatedAt);
+      const list = map.get(b) ?? [];
+      list.push(chat);
+      map.set(b, list);
+    }
+    return order
+      .map((label) => ({ label, items: map.get(label) ?? [] }))
+      .filter((g) => g.items.length > 0);
+  }, [filtered]);
+
   return (
-    <AnimatePresence>
-      {open ? (
-        <motion.div
-          key="amanda-history"
-          className="fixed inset-0 z-[60] flex items-end justify-center ss:items-center"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: reduce ? 0 : 0.2 }}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      {...({ closedby: "any" } as Record<string, string>)}
+      className="am6-dialog m-auto mb-0 max-h-[86dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-black/[0.06] bg-white p-0 text-soft-ink shadow-[0_24px_60px_-20px_rgba(3,20,40,0.4)] open:flex ss:mb-auto ss:rounded-3xl"
+    >
+      <div className="flex items-center justify-between border-b border-black/[0.05] px-4 py-3.5">
+        <div className="flex items-center gap-2.5">
+          <AmandaMark className="size-7" />
+          <div>
+            <h1
+              id={titleId}
+              className="text-[15px] font-bold leading-none tracking-tight text-soft-ink"
+            >
+              AMANDA 6 history
+            </h1>
+            <p className="mt-0.5 text-[11px] text-soft-muted">
+              {chats.length} saved conversation{chats.length === 1 ? "" : "s"}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => dialogRef.current?.close()}
+          className="ndo-press flex size-9 items-center justify-center rounded-xl text-soft-muted hover:bg-soft-canvas hover:text-soft-ink"
+          aria-label="Close history"
         >
-          <button
-            type="button"
-            aria-label="Close history"
-            className="absolute inset-0 bg-soft-ink/30 backdrop-blur-[2px]"
-            onClick={onClose}
+          <X className="size-4" />
+        </button>
+      </div>
+
+      <div className="space-y-2 border-b border-black/[0.05] p-3">
+        <div className="am6-composer-glow flex items-center gap-2 rounded-xl border border-black/[0.07] bg-[#f7f9fc] px-3 py-2">
+          <Search className="size-4 shrink-0 text-soft-muted" strokeWidth={2} />
+          <input
+            ref={searchRef}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search conversations…"
+            className="min-w-0 flex-1 bg-transparent text-[13.5px] text-soft-ink outline-none placeholder:text-soft-muted"
+            aria-label="Search chat history"
           />
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Chat history"
-            initial={
-              reduce
-                ? { opacity: 1 }
-                : { opacity: 0, y: 28, scale: 0.98 }
-            }
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={
-              reduce
-                ? { opacity: 0 }
-                : { opacity: 0, y: 16, scale: 0.98 }
-            }
-            transition={
-              reduce
-                ? { duration: 0 }
-                : { duration: 0.32, ease: ndoEase }
-            }
-            className="relative z-10 flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-black/[0.05] bg-white shadow-soft-md ss:rounded-3xl"
-          >
-            <div className="flex items-center justify-between border-b border-black/[0.05] px-4 py-3.5">
-              <div className="flex items-center gap-2">
-                <History className="size-4 text-soft-primary" strokeWidth={2} />
-                <h2 className="text-[15px] font-semibold text-soft-ink">
-                  Chat history
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="ndo-press flex size-9 items-center justify-center rounded-xl text-soft-muted transition hover:bg-soft-canvas hover:text-soft-ink"
-                aria-label="Close"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
+          {query.trim() ? (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="ndo-press grid size-6 place-items-center rounded-lg text-soft-muted hover:bg-white hover:text-soft-ink"
+              aria-label="Clear search"
+            >
+              <X className="size-3.5" strokeWidth={2} />
+            </button>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          onClick={onNewChat}
+          className="ndo-press flex w-full items-center justify-center gap-2 rounded-xl bg-[#002860] px-3 py-2.5 text-[13px] font-semibold text-white shadow-soft-sm hover:bg-[#1A4A8A]"
+        >
+          <Plus className="size-4 text-[#C5D8EC]" strokeWidth={2.3} />
+          New conversation
+        </button>
+      </div>
 
-            <div className="space-y-2 border-b border-black/[0.05] p-3">
-              <div className="flex items-center gap-2 rounded-xl border border-black/[0.06] bg-soft-canvas/70 px-3 py-2.5 focus-within:border-soft-primary/25 focus-within:bg-white focus-within:ring-4 focus-within:ring-soft-primary/[0.06]">
-                <Search
-                  className="size-4 shrink-0 text-soft-muted"
-                  strokeWidth={2}
-                />
-                <input
-                  ref={searchRef}
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search chats…"
-                  className="min-w-0 flex-1 bg-transparent text-[14px] text-soft-ink outline-none placeholder:text-soft-muted"
-                  aria-label="Search chat history"
-                />
-                {query.trim() ? (
-                  <button
-                    type="button"
-                    onClick={() => setQuery("")}
-                    className="ndo-press grid size-7 place-items-center rounded-lg text-soft-muted hover:bg-white hover:text-soft-ink"
-                    aria-label="Clear search"
-                  >
-                    <X className="size-3.5" strokeWidth={2} />
-                  </button>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                onClick={onNewChat}
-                className="ndo-press flex w-full items-center justify-center gap-2 rounded-xl bg-soft-primary px-3 py-2.5 text-[13px] font-semibold text-white shadow-soft-sm hover:bg-soft-primary/90"
-              >
-                <Plus className="size-4" strokeWidth={2.25} />
-                New chat
-              </button>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto p-2">
-              {loading ? (
-                <div className="flex items-center justify-center gap-2 py-12 text-[13px] text-soft-muted">
-                  <Loader2 className="size-4 animate-spin" />
-                  Loading…
-                </div>
-              ) : chats.length === 0 ? (
-                <p className="px-3 py-10 text-center text-[13px] text-soft-muted">
-                  No past chats yet. Ask something and it will show up here.
+      <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 py-12 text-[13px] text-soft-muted">
+            <Loader2 className="size-4 animate-spin text-[#002860]" />
+            Loading history…
+          </div>
+        ) : chats.length === 0 ? (
+          <p className="px-4 py-12 text-center text-[13px] text-soft-muted">
+            No past chats yet. Ask AMANDA 6 something and it will show up here.
+          </p>
+        ) : filtered.length === 0 ? (
+          <p className="px-4 py-12 text-center text-[13px] text-soft-muted">
+            No conversations match “{query.trim()}”.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {groups.map((group) => (
+              <section key={group.label}>
+                <p className="px-2.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-soft-muted">
+                  {group.label}
                 </p>
-              ) : filtered.length === 0 ? (
-                <p className="px-3 py-10 text-center text-[13px] text-soft-muted">
-                  No chats match “{query.trim()}”.
-                </p>
-              ) : (
-                <motion.ul
-                  className="space-y-1"
-                  initial="hidden"
-                  animate="show"
-                  variants={{
-                    hidden: {},
-                    show: {
-                      transition: {
-                        staggerChildren: reduce ? 0 : 0.04,
-                        delayChildren: reduce ? 0 : 0.04,
-                      },
-                    },
-                  }}
-                >
-                  {filtered.map((chat) => {
+                <ul className="space-y-1">
+                  {group.items.map((chat) => {
                     const active = chat.id === activeChatId;
                     return (
-                      <motion.li
-                        key={chat.id}
-                        className="group relative"
-                        variants={{
-                          hidden: reduce
-                            ? { opacity: 1, y: 0 }
-                            : { opacity: 0, y: 8 },
-                          show: {
-                            opacity: 1,
-                            y: 0,
-                            transition: { duration: 0.28, ease: ndoEase },
-                          },
-                        }}
-                      >
+                      <li key={chat.id} className="group relative">
                         <button
                           type="button"
                           onClick={() => onSelect(chat.id)}
-                          className={`ndo-press w-full rounded-xl px-3 py-3 text-left transition ${
+                          className={`ndo-press w-full rounded-xl px-3 py-2.5 text-left ${
                             active
-                              ? "bg-soft-primary-soft"
-                              : "hover:bg-soft-canvas"
+                              ? "border border-[#002860]/15 bg-[#E8EEF5]"
+                              : "border border-transparent hover:bg-[#F4F6FA]"
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <p className="line-clamp-1 text-[13px] font-semibold text-soft-ink">
-                              {chat.title}
+                            <p className="flex min-w-0 items-center gap-2 text-[13px] font-semibold text-soft-ink">
+                              {active ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="size-1.5 shrink-0 rounded-full bg-[#002860]"
+                                />
+                              ) : null}
+                              <span className="truncate">{chat.title}</span>
                             </p>
                             <span className="shrink-0 text-[11px] text-soft-muted">
                               {formatWhen(chat.updatedAt)}
@@ -232,20 +282,20 @@ export default function ChatHistoryPanel({
                             e.stopPropagation();
                             onDelete(chat.id);
                           }}
-                          className="ndo-press absolute bottom-2.5 right-2 flex size-8 items-center justify-center rounded-lg text-soft-muted opacity-100 transition hover:bg-white hover:text-red-600 ss:opacity-0 ss:group-hover:opacity-100"
+                          className="ndo-press absolute bottom-2 right-2 flex size-8 items-center justify-center rounded-lg text-soft-muted opacity-100 hover:bg-white hover:text-red-600 ss:opacity-0 ss:group-hover:opacity-100 ss:focus-visible:opacity-100"
                           aria-label={`Delete ${chat.title}`}
                         >
                           <Trash2 className="size-3.5" />
                         </button>
-                      </motion.li>
+                      </li>
                     );
                   })}
-                </motion.ul>
-              )}
-            </div>
-          </motion.div>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
+    </dialog>
   );
 }

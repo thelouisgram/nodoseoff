@@ -1,131 +1,188 @@
 "use client";
 
+import { useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
   ArrowRight,
-  BookOpen,
+  AudioLines,
+  CalendarPlus,
+  Clock,
   Pill,
   ShieldCheck,
 } from "lucide-react";
 import MarketingPage from "@/components/landing/MarketingPage";
-import AmandaChatPreview from "@/Layout/marketing/AmandaChatPreview";
-import AmandaMark from "@/Layout/marketing/AmandaMark";
+import AmandaChatPreview, {
+  type AmandaScenarioId,
+} from "@/Layout/marketing/AmandaChatPreview";
+import AmandaMark, { AmandaWordmark } from "@/Layout/marketing/AmandaMark";
 import { m, useLandingVariants, viewOnce } from "@/components/landing/motion";
 
-const pillars = [
+const bento = [
   {
-    n: "01",
     icon: Pill,
-    title: "Regimen-aware",
-    desc: "Your dashboard meds, timing, and side-effect logs sit behind every answer.",
+    eyebrow: "Memory",
+    title: "Your regimen stays loaded",
+    desc: "Active medications, doses, allergies, and side-effect notes sit behind every reply — no copying drug lists into a generic chatbot.",
+    accent: "bg-[#E8EEF5] text-[#002860]",
   },
   {
-    n: "02",
+    icon: CalendarPlus,
+    eyebrow: "Actions",
+    title: "Natural-language scheduling",
+    desc: "Type or say “add rifampicin oral bd for 3 weeks.” AMANDA checks your allergy list first, then builds your daily reminders.",
+    accent: "bg-[#E8EEF5] text-[#1A4A8A]",
+  },
+  {
+    icon: AudioLines,
+    eyebrow: "Voice",
+    title: "Speak & listen hands-free",
+    desc: "Dictate a question in bed or tap Hear on any answer for calm neural speech — cached so replays are instant.",
+    accent: "bg-[#E8EEF5] text-[#002860]",
+  },
+  {
+    icon: Activity,
+    eyebrow: "Patterns",
+    title: "Side-effect & mood awareness",
+    desc: "Ask which symptom shows up most since starting a new prescription — answers draw directly from your logged journal.",
+    accent: "bg-[#EEE8FF] text-[#4B3B7C]",
+  },
+  {
+    icon: Clock,
+    eyebrow: "Live clock",
+    title: "Real-time dose countdowns",
+    desc: "Ask “when is my next dose?” for an exact countdown synced to your local timezone and schedule.",
+    accent: "bg-[#F6E7D8] text-[#6D4F32]",
+  },
+  {
     icon: ShieldCheck,
-    title: "Medication-only",
-    desc: "Pharmacy, dosing, interactions, storage, allergies, adherence. Nothing else.",
-  },
-  {
-    n: "03",
-    icon: BookOpen,
-    title: "Educational",
-    desc: "Clear notes for you and your clinician — never a diagnosis or prescription.",
+    eyebrow: "Guardrails",
+    title: "Pharmacy lane, educational only",
+    desc: "Focused tightly on medication clarity, timing, interactions, and storage — designed to complement your clinician, never replace one.",
+    accent: "bg-[#E8EEF5] text-[#0B1A2E]",
   },
 ];
 
-const prompts = [
-  "Any interactions among my medications?",
-  "What if I miss an evening dose?",
-  "How should I store this prescription?",
-  "When should I call about a rash from a new drug?",
+const tryPrompts: { label: string; id: AmandaScenarioId }[] = [
+  { label: "Can I take my evening lisinopril with dinner?", id: "food" },
+  { label: "Any issues taking ibuprofen with my current meds?", id: "interactions" },
+  { label: "Add amoxicillin oral twice daily for 7 days", id: "add" },
+  { label: "I forgot my morning metformin 3 hours ago.", id: "missed" },
+  { label: "When is my next dose?", id: "next" },
 ];
 
 export default function AmandaPage() {
   const { fadeUp, stagger, heroStagger, heroItem } = useLandingVariants();
+  const [scenarioId, setScenarioId] = useState<AmandaScenarioId>("food");
+  const previewRef = useRef<HTMLDivElement>(null);
+
+  const runPrompt = (id: AmandaScenarioId) => {
+    setScenarioId(id);
+    previewRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
 
   return (
     <MarketingPage
       title="AMANDA 6 Medication AI Search"
-      description="AMANDA 6 is NoDoseOff’s medication AI search — ask about interactions, missed doses, storage, and side effects with answers grounded in your regimen. From No Dose Off."
+      description="AMANDA 6 is NoDoseOff’s medication assistant — ask about interactions, missed doses, storage, and side effects, or add meds by voice and text."
       path="/amanda"
       jsonLd
       keywords="medication AI search, AI medication assistant, ask AI about drugs, medication chatbot, AMANDA 6"
-
     >
-      <section className="relative overflow-hidden bg-[#031428] pt-28 pb-16 text-white ss:pt-32 ss:pb-20">
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 ss:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-10">
+      {/* Navy Flagship Hero */}
+      <section className="am6-mesh-stage relative overflow-hidden pb-16 pt-28 text-white ss:pb-24 ss:pt-32">
+        <div
+          aria-hidden="true"
+          className="am6-dot-grid pointer-events-none absolute inset-0 opacity-60"
+        />
+
+        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 ss:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] md:gap-10 lg:gap-12">
           <m.div
             variants={heroStagger}
             initial="hidden"
             animate="show"
             className="max-w-xl"
           >
-            <m.p
-              variants={heroItem}
-              className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#3dcfb6]"
-            >
-              Assistant
-            </m.p>
+            <m.div variants={heroItem}>
+              <AmandaWordmark
+                onDark
+                size="sm"
+                pulse
+                className="rounded-full border border-white/[0.12] bg-white/[0.06] py-1.5 pl-1.5 pr-3.5 backdrop-blur-sm"
+              />
+            </m.div>
+
             <m.h1
               variants={heroItem}
-              className="mt-3 text-[2.15rem] font-extrabold tracking-tight ss:text-[2.5rem] md:text-[2.75rem]"
+              className="mt-5 text-[2.35rem] font-extrabold leading-[1.04] tracking-[-0.035em] text-white ss:text-[2.9rem] md:text-[3.1rem]"
             >
-              AMANDA 6
+              Medication AI,{" "}
+              <span className="text-[#9AB8DC]">built on your schedule.</span>
             </m.h1>
+
             <m.p
               variants={heroItem}
-              className="mt-3 text-[1.05rem] font-semibold leading-snug tracking-tight text-white/90"
+              className="mt-4 max-w-md text-[15px] leading-relaxed text-white/70 ss:text-[16px]"
             >
-              Your medication AI — already on your schedule
+              Ask about interactions, missed doses, storage, and side effects —
+              or tell AMANDA 6 to add a new course by voice or text. Educational
+              only. Included free in your account.
             </m.p>
-            <m.p
-              variants={heroItem}
-              className="mt-3 max-w-md text-[15px] leading-relaxed text-white/65 ss:text-[16px]"
-            >
-              Ask about side effects, timing, missed doses, and interactions.
-              Educational only. Live in your dashboard after you sign up.
-            </m.p>
+
             <m.div
               variants={heroItem}
               className="mt-8 flex flex-col gap-3 ss:flex-row ss:items-center"
             >
               <Link
                 href="/signup"
-                className="ndo-cta ndo-cta-solid group inline-flex items-center justify-center gap-2 px-7 py-3.5 text-[15px] font-bold"
+                className="ndo-press group inline-flex items-center justify-center gap-2 rounded-xl bg-white px-7 py-3.5 text-[15px] font-bold text-[#002860] hover:bg-[#E8EEF5]"
               >
-                Get started free
+                Start free with AMANDA 6
                 <ArrowRight className="ndo-arrow size-4" />
               </Link>
               <Link
                 href="/features"
-                className="ndo-cta ndo-cta-ghost group inline-flex items-center justify-center gap-2 px-7 py-3.5 text-[14px] font-semibold"
+                className="ndo-press inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/[0.08] px-7 py-3.5 text-[14px] font-semibold text-white hover:bg-white/[0.16]"
               >
                 All features
               </Link>
             </m.div>
           </m.div>
 
-          <div className="w-full max-w-sm justify-self-center lg:max-w-md lg:justify-self-end">
-            <AmandaChatPreview featured />
+          <div
+            ref={previewRef}
+            className="w-full justify-self-center md:justify-self-end"
+          >
+            <AmandaChatPreview
+              featured
+              surface="dark"
+              activeId={scenarioId}
+              onSelectScenario={setScenarioId}
+            />
           </div>
         </div>
       </section>
 
-      <section className="bg-white py-16 ss:py-20">
+      {/* Capabilities Bento */}
+      <section className="bg-white py-16 ss:py-24">
         <div className="mx-auto max-w-6xl px-4 ss:px-6">
           <m.div
             variants={fadeUp}
             initial="hidden"
             whileInView="show"
             viewport={viewOnce}
-            className="max-w-xl"
+            className="max-w-2xl"
           >
-            <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-soft-primary">
-              How she works
+            <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#3A5F8C]">
+              Capabilities
             </p>
-            <h2 className="mt-3 text-[2.15rem] font-extrabold tracking-tight text-soft-ink ss:text-[2.5rem]">
-              Built for meds — nothing else
+            <h2 className="mt-3 text-[2rem] font-extrabold tracking-[-0.03em] text-soft-ink ss:text-[2.5rem]">
+              More than chat — a real medication co-pilot
             </h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-soft-muted">
+              Every detail of AMANDA 6 is wired straight into your NoDoseOff
+              schedule, allergy list, and voice tools.
+            </p>
           </m.div>
 
           <m.div
@@ -133,44 +190,39 @@ export default function AmandaPage() {
             initial="hidden"
             whileInView="show"
             viewport={viewOnce}
-            className="mt-12 grid gap-4 md:grid-cols-3 md:gap-5"
+            className="mt-12 grid gap-4 ss:grid-cols-2 md:grid-cols-3"
           >
-            {pillars.map((item) => {
+            {bento.map((item) => {
               const Icon = item.icon;
               return (
-                <m.div
-                  key={item.n}
+                <m.article
+                  key={item.title}
                   variants={fadeUp}
-                  className="relative overflow-hidden rounded-2xl border border-black/[0.05] bg-[#f3f7fb] p-5 ss:p-6"
+                  className="ndo-lift group rounded-2xl border border-black/[0.06] bg-[#F4F6FA] p-6"
                 >
                   <span
-                    aria-hidden
-                    className="pointer-events-none absolute -right-1 top-2 select-none text-[4.5rem] font-extrabold leading-none text-soft-primary/[0.08]"
+                    className={`flex size-10 items-center justify-center rounded-xl ${item.accent}`}
                   >
-                    {item.n}
+                    <Icon className="size-[18px]" strokeWidth={1.85} />
                   </span>
-                  <div className="relative z-[1]">
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-soft-primary-soft text-soft-primary">
-                      <Icon className="size-4" strokeWidth={1.75} />
-                    </span>
-                    <p className="mt-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-soft-muted">
-                      Principle {item.n}
-                    </p>
-                    <h3 className="mt-2 text-[1.25rem] font-bold tracking-tight text-soft-ink">
-                      {item.title}
-                    </h3>
-                    <p className="mt-2 text-[14px] leading-relaxed text-soft-muted">
-                      {item.desc}
-                    </p>
-                  </div>
-                </m.div>
+                  <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.14em] text-soft-muted">
+                    {item.eyebrow}
+                  </p>
+                  <h3 className="mt-1.5 text-[1.15rem] font-bold tracking-tight text-soft-ink">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 text-[13.5px] leading-relaxed text-soft-muted">
+                    {item.desc}
+                  </p>
+                </m.article>
               );
             })}
           </m.div>
         </div>
       </section>
 
-      <section className="border-t border-black/[0.05] bg-[#f3f7fb] py-16 ss:py-20">
+      {/* Interactive Try-It Prompt Wall */}
+      <section className="border-t border-black/[0.05] bg-soft-canvas py-16 ss:py-20">
         <div className="mx-auto max-w-6xl px-4 ss:px-6">
           <m.div
             variants={fadeUp}
@@ -179,12 +231,15 @@ export default function AmandaPage() {
             viewport={viewOnce}
             className="max-w-xl"
           >
-            <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-soft-primary">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#3A5F8C]">
               Try asking
             </p>
-            <h2 className="mt-3 text-[2.15rem] font-extrabold tracking-tight text-soft-ink ss:text-[2.5rem]">
-              Questions she’s built for
+            <h2 className="mt-3 text-[2rem] font-extrabold tracking-[-0.03em] text-soft-ink ss:text-[2.4rem]">
+              Tap a prompt to preview
             </h2>
+            <p className="mt-2 text-[14px] text-soft-muted">
+              Each question replays live inside the AMANDA 6 preview above.
+            </p>
           </m.div>
 
           <m.div
@@ -194,19 +249,34 @@ export default function AmandaPage() {
             viewport={viewOnce}
             className="mt-8 flex flex-wrap gap-2.5"
           >
-            {prompts.map((prompt) => (
-              <m.span
-                key={prompt}
-                variants={fadeUp}
-                className="rounded-full border border-black/[0.05] bg-white px-4 py-2.5 text-[13px] font-medium text-soft-ink shadow-soft-sm"
-              >
-                {prompt}
-              </m.span>
-            ))}
+            {tryPrompts.map((prompt) => {
+              const active = scenarioId === prompt.id;
+              return (
+                <m.button
+                  key={prompt.id}
+                  type="button"
+                  variants={fadeUp}
+                  onClick={() => runPrompt(prompt.id)}
+                  className={`ndo-press inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-[13px] font-semibold shadow-soft-sm ${
+                    active
+                      ? "border-[#002860] bg-[#002860] text-white"
+                      : "border-black/[0.06] bg-white text-soft-ink hover:border-[#002860]/30 hover:bg-[#E8EEF5]"
+                  }`}
+                >
+                  <AmandaMark
+                    className="size-4"
+                    variant="face"
+                    tone="current"
+                  />
+                  {prompt.label}
+                </m.button>
+              );
+            })}
           </m.div>
         </div>
       </section>
 
+      {/* Bottom Navy CTA Band */}
       <section className="bg-white py-16 ss:py-20">
         <div className="mx-auto max-w-6xl px-4 ss:px-6">
           <m.div
@@ -214,24 +284,24 @@ export default function AmandaPage() {
             initial="hidden"
             whileInView="show"
             viewport={viewOnce}
-            className="relative overflow-visible rounded-2xl bg-soft-primary px-7 py-10 text-white ss:px-10 ss:py-12"
+            className="am6-mesh-stage relative overflow-hidden rounded-3xl border border-white/[0.08] px-7 py-10 text-white shadow-[0_24px_50px_-28px_rgba(3,20,40,0.65)] ss:px-10 ss:py-12"
           >
-            <div className="flex flex-col items-center gap-8 ss:flex-row ss:items-center ss:justify-between ss:gap-10">
-              <div className="flex w-full flex-col items-center gap-4 text-center ss:flex-row ss:items-center ss:gap-5 ss:text-left">
-                <AmandaMark className="size-12 shrink-0" onDark />
+            <div className="relative flex flex-col items-center gap-8 ss:flex-row ss:items-center ss:justify-between ss:gap-10">
+              <div className="flex w-full flex-col items-center gap-5 text-center ss:flex-row ss:items-center ss:text-left">
+                <AmandaMark className="size-14 shrink-0" onDark pulse />
                 <div className="max-w-md">
                   <h2 className="text-[1.75rem] font-extrabold tracking-tight">
-                    Meet her in your account
+                    Meet AMANDA 6 in your account
                   </h2>
                   <p className="mt-2 text-[14px] leading-relaxed text-white/70">
-                    Add your meds once. AMANDA 6 uses that context every time
-                    you ask.
+                    Add your medications once. AMANDA 6 uses that context every
+                    time you type or speak.
                   </p>
                 </div>
               </div>
               <Link
                 href="/signup"
-                className="ndo-cta ndo-cta-solid group inline-flex shrink-0 items-center gap-2 px-7 py-3.5 text-[15px] font-bold"
+                className="ndo-press group inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-7 py-3.5 text-[15px] font-bold text-[#002860] hover:bg-[#E8EEF5]"
               >
                 Get started free
                 <ArrowRight className="ndo-arrow size-4" />

@@ -84,6 +84,32 @@ function withTrustedOrigin(request: Request): Request | Response {
   });
 }
 
+const STALE_NEON_COOKIES = [
+  "__Secure-neon-auth.session_token",
+  "__Secure-neon-auth.local.session_data",
+  "__Secure-neon-auth.session_data",
+  "__Secure-neon-auth.session_challenge",
+  "__Secure-neon-auth.session_challange",
+];
+
+function appendClearNeonCookies(headers: Headers) {
+  for (const name of STALE_NEON_COOKIES) {
+    headers.append(
+      "Set-Cookie",
+      `${name}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`
+    );
+  }
+}
+
+function requestHasNeonSessionCookie(request: Request): boolean {
+  const cookie = request.headers.get("cookie") || "";
+  return (
+    cookie.includes("__Secure-neon-auth.session_token") ||
+    cookie.includes("__Secure-neon-auth.local.session_data") ||
+    cookie.includes("__Secure-neon-auth.session_data")
+  );
+}
+
 async function proxy(
   request: Request,
   ctx: RouteCtx,
@@ -91,7 +117,60 @@ async function proxy(
 ) {
   const prepared = withTrustedOrigin(request);
   if (prepared instanceof Response) return prepared;
-  return neonHandlers[method](prepared as never, ctx);
+  const response = await neonHandlers[method](prepared as never, ctx);
+
+  let authPath = "";
+  let hasVerifier = false;
+  try {
+    const url = new URL(request.url);
+    authPath = url.pathname.replace(/^\/api\/auth\/?/, "");
+    hasVerifier = url.searchParams.has("neon_auth_session_verifier");
+  } catch {
+    authPath = "";
+  }
+
+  // Always guarantee browser session cookies are cleared on sign-out, even if
+  // the upstream Neon Auth instance does not recognize a migrated session.
+  if (method === "POST" && authPath === "sign-out") {
+    const headers = new Headers(response.headers);
+    appendClearNeonCookies(headers);
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  }
+
+  // If the browser sent Neon session cookies from a previous/expired auth
+  // instance and upstream get-session cleanly reports no active session,
+  // expire the stale cookies immediately so clients recover automatically.
+  if (
+    method === "GET" &&
+    authPath === "get-session" &&
+    !hasVerifier &&
+    response.status === 200 &&
+    requestHasNeonSessionCookie(request)
+  ) {
+    try {
+      const body = (await response.clone().json().catch(() => null)) as
+        | { user?: { id?: string } | null; session?: unknown }
+        | null;
+      const hasActiveSession = Boolean(body?.user?.id && body?.session);
+      if (!hasActiveSession) {
+        const headers = new Headers(response.headers);
+        appendClearNeonCookies(headers);
+        return new Response(response.body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers,
+        });
+      }
+    } catch {
+      /* leave response untouched */
+    }
+  }
+
+  return response;
 }
 
 export const GET = (req: Request, ctx: RouteCtx) => proxy(req, ctx, "GET");

@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { m, useLandingVariants, viewOnce } from "@/components/landing/motion";
+import AmandaMark from "@/Layout/marketing/AmandaMark";
 
 const features = [
   {
@@ -45,12 +46,13 @@ const features = [
   {
     n: "04",
     icon: Sparkles,
+    isAmanda: true,
     title: "AMANDA 6 on call",
-    desc: "Ask about your meds in plain language — with your regimen already loaded.",
-    wash: "bg-[#e8f2f6]",
-    ink: "text-[#0a3a4a]",
-    iconWell: "bg-[#c9dde8] text-[#0a3a4a]",
-    mark: "text-[#c6dae6]",
+    desc: "Ask about your meds by voice or text — with your regimen and allergy checks already loaded.",
+    wash: "bg-[#E8EEF5]",
+    ink: "text-[#002860]",
+    iconWell: "bg-[#002860] text-white",
+    mark: "text-[#CBD9EA]",
   },
 ];
 
@@ -139,7 +141,11 @@ export default function Features() {
                   <span
                     className={`flex size-10 items-center justify-center rounded-xl transition-transform duration-300 ease-out group-hover:scale-110 group-hover:-rotate-3 ${feature.iconWell}`}
                   >
-                    <Icon className="size-4" strokeWidth={1.85} />
+                    {"isAmanda" in feature && feature.isAmanda ? (
+                      <AmandaMark variant="face" tone="current" className="size-[18px]" />
+                    ) : (
+                      <Icon className="size-4" strokeWidth={1.85} />
+                    )}
                   </span>
 
                   <div>
